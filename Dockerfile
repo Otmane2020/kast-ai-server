@@ -26,21 +26,21 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY --from=builder /usr/local/lib/python3.11/site-packages /usr/local/lib/python3.11/site-packages
 COPY --from=builder /usr/local/bin /usr/local/bin
 
-# Copy application code + entrypoint
+# Copy application code
 COPY app/ ./app/
-COPY entrypoint.sh /entrypoint.sh
 
-# Make entrypoint executable & set non-root user
-RUN chmod +x /entrypoint.sh \
-    && useradd -m -u 1001 kast \
-    && chown -R kast:kast /app
+# Write entrypoint inline (avoids CRLF issues from Windows hosts)
+RUN printf '#!/bin/sh\nset -e\nPORT="${PORT:-8000}"\nexec uvicorn app.main:app --host 0.0.0.0 --port "$PORT" --workers 1\n' \
+    > /entrypoint.sh && chmod +x /entrypoint.sh
+
+# Non-root user
+RUN useradd -m -u 1001 kast && chown -R kast:kast /app
 USER kast
 
 EXPOSE 8000
 
-# Health check — large start-period: TensorFlow + Prophet cold import ~60s
+# Health check — large start-period: TF + Prophet cold import ~60s
 HEALTHCHECK --interval=20s --timeout=10s --start-period=120s --retries=5 \
-    CMD curl -f http://localhost:${PORT:-8000}/health || exit 1
+    CMD curl -f "http://localhost:${PORT:-8000}/health" || exit 1
 
-# entrypoint.sh reads $PORT at runtime — no shell expansion issues
 CMD ["/entrypoint.sh"]

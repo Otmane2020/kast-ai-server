@@ -3,7 +3,6 @@ builder = "DOCKERFILE"
 dockerfilePath = "Dockerfile"
 
 [deploy]
-startCommand = "/entrypoint.sh"
 healthcheckPath = "/health"
 healthcheckTimeout = 300      # 5 min — TF + Prophet cold import needs time
 restartPolicyType = "ON_FAILURE"
