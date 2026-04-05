@@ -26,11 +26,14 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY --from=builder /usr/local/lib/python3.11/site-packages /usr/local/lib/python3.11/site-packages
 COPY --from=builder /usr/local/bin /usr/local/bin
 
-# Copy application code
+# Copy application code + entrypoint
 COPY app/ ./app/
+COPY entrypoint.sh /entrypoint.sh
 
-# Non-root user for security
-RUN useradd -m -u 1001 kast && chown -R kast:kast /app
+# Make entrypoint executable & set non-root user
+RUN chmod +x /entrypoint.sh \
+    && useradd -m -u 1001 kast \
+    && chown -R kast:kast /app
 USER kast
 
 EXPOSE 8000
@@ -39,5 +42,5 @@ EXPOSE 8000
 HEALTHCHECK --interval=20s --timeout=10s --start-period=120s --retries=5 \
     CMD curl -f http://localhost:${PORT:-8000}/health || exit 1
 
-# Use shell form so $PORT env var is expanded at runtime
-CMD uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --workers 1
+# entrypoint.sh reads $PORT at runtime — no shell expansion issues
+CMD ["/entrypoint.sh"]
